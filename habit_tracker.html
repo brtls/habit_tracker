@@ -1,0 +1,1837 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Portfolio & Habit Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script type="module" src="https://cdn.jsdelivr.net/npm/heroicons@2.1.3/24/outline/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    
+    <style type="text/tailwindcss">
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        /* Custom styles for a cleaner table */
+        th {
+            @apply text-center text-xs font-semibold text-gray-500 uppercase tracking-wider p-4;
+        }
+        td {
+            @apply p-4 text-sm text-gray-700;
+        }
+        .card {
+            @apply bg-white rounded-xl shadow-lg p-6 transition-all duration-300;
+        }
+        .card:hover {
+            @apply shadow-xl;
+        }
+        
+        /* Styles for the Habit Calendar */
+        .calendar-grid {
+            display: grid;
+            grid-template-columns: repeat(7, 1fr);
+            gap: 4px;
+        }
+        .calendar-day {
+            @apply w-full h-8 rounded-md;
+            background-color: #EBEDF0;
+        }
+        .calendar-day.completed-1 { background-color: #9BE9A8; }
+        .calendar-day.completed-2 { background-color: #40C463; }
+        .calendar-day.completed-3 { background-color: #30A14E; }
+        .calendar-day.completed-4 { background-color: #216E39; }
+
+        /* Styles for Page Navigation */
+        .page-content {
+            display: none;
+        }
+        .nav-button {
+            @apply flex items-center space-x-2 px-3 py-2 rounded-lg text-sm font-medium text-gray-500 hover:text-gray-900 transition-all duration-200;
+        }
+        
+        .nav-button.active {
+            @apply text-indigo-600 font-bold;
+        }
+
+        .nav-button.active span {
+            @apply underline underline-offset-4 decoration-2;
+        }
+
+        .nav-button hero-icon {
+            @apply w-5 h-5;
+        }
+
+        .date-filter-btn {
+            @apply flex-1 bg-gray-100 text-gray-700 font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-gray-200 transition-all;
+        }
+        .date-filter-btn.active {
+            @apply bg-transparent text-indigo-600 font-bold underline underline-offset-4 decoration-2 shadow-none hover:bg-transparent;
+        }
+        
+        .habit-item {
+            @apply flex items-center p-3 bg-gray-50 rounded-lg transition-all duration-300;
+            position: relative;
+            overflow: hidden;
+        }
+        .habit-item.checked {
+            opacity: 0.6;
+            background-color: #f9fafb;
+        }
+        .habit-item.checked label {
+            text-decoration: line-through;
+            color: #6b7280;
+        }
+        
+        .confetti-burst {
+            position: absolute;
+            left: 20px;
+            top: 18px;
+            width: 10px;
+            height: 10px;
+            display: none;
+        }
+        .confetti-burst::before, .confetti-burst::after {
+            content: '';
+            position: absolute;
+            width: 8px;
+            height: 8px;
+            background-color: #4ade80;
+            border-radius: 50%;
+            animation: burst-pop 0.6s ease-out forwards;
+        }
+        .confetti-burst::after {
+            background-color: #3b82f6;
+            animation-delay: 0.1s;
+        }
+        .habit-item.pop .confetti-burst {
+            display: block;
+        }
+
+        @keyframes burst-pop {
+            0% { transform: scale(0.5) translate(0, 0); opacity: 1; }
+            50% { opacity: 1; }
+            100% { transform: scale(1.5) translate(40px, -20px); opacity: 0; }
+        }
+        
+        @keyframes check-pop {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.4); }
+            100% { transform: scale(1); }
+        }
+        .habit-item input:checked {
+            animation: check-pop 0.3s ease;
+        }
+        
+        .mood-emoji-btn {
+            @apply p-2 rounded-full text-4xl cursor-pointer transition-all duration-200;
+            opacity: 0.3;
+            transform: scale(0.9);
+        }
+        .mood-emoji-btn:hover {
+            opacity: 0.7;
+            transform: scale(1.1);
+        }
+        .mood-emoji-btn.active {
+            opacity: 1;
+            transform: scale(1.1);
+        }
+    </style>
+</head>
+
+<body class="bg-gray-50">
+
+    <div class="max-w-6xl mx-auto p-4 md:p-8 space-y-8">
+        
+        <div class="card !p-4">
+            <div class="flex flex-col md:flex-row justify-between items-center space-y-4 md:space-y-0">
+                <h1 class="text-3xl font-bold text-gray-900">My Life Dashboard</h1>
+                <nav id="main-nav" class="flex flex-wrap justify-center space-x-1">
+                    <button class="nav-button active" data-page="page-dashboard">
+                        <hero-icon name="squares-2x2"></hero-icon>
+                        <span>Dashboard</span>
+                    </button>
+                    <button class="nav-button" data-page="page-time">
+                        <hero-icon name="chart-bubble"></hero-icon>
+                        <span>Time</span>
+                    </button>
+                    <button class="nav-button" data-page="page-journal">
+                        <hero-icon name="book-open"></hero-icon>
+                        <span>Journal</span>
+                    </button>
+                    <button class="nav-button" data-page="page-habits">
+                        <hero-icon name="check-circle"></hero-icon>
+                        <span>Habits</span>
+                    </button>
+                    <button class="nav-button" data-page="page-settings">
+                        <hero-icon name="cog-6-tooth"></hero-icon>
+                        <span>Settings</span>
+                    </button>
+                </nav>
+            </div>
+        </div>
+
+        <div id="page-dashboard" class="page-content space-y-8">
+            </div>
+
+        <div id="page-time" class="page-content space-y-8">
+            <div class="card">
+                <h2 class="text-xl font-semibold mb-4">Date Range Filter</h2>
+                <div class="flex space-x-2 mb-4">
+                    <button id="today-btn" class="date-filter-btn">Today</button>
+                    <button id="week-btn" class="date-filter-btn">This Week</button>
+                    <button id="month-btn" class="date-filter-btn">Custom</button>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                        <label for="start-date" class="block text-sm font-medium text-gray-700">Start Date</label>
+                        <input type="date" id="start-date"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                    </div>
+                    <div>
+                        <label for="end-date" class="block text-sm font-medium text-gray-700">End Date</label>
+                        <input type="date" id="end-date"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                    </div>
+                </div>
+                <p id="total-hours-logged" class="text-sm text-gray-600 mt-4 font-medium"></p>
+            </div>
+            
+            <div class="card">
+                <h2 class="text-xl font-semibold mb-4">Log Your Time</h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                    <div>
+                        <label for="log-date" class="block text-sm font-medium text-gray-700">Date</label>
+                        <input type="date" id="log-date"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                    </div>
+                    <div>
+                        <label for="category-select" class="block text-sm font-medium text-gray-700">Category</label>
+                        <select id="category-select"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                            </select>
+                    </div>
+                    <div>
+                        <label for="hours-input" class="block text-sm font-medium text-gray-700">Hours</label>
+                        <input type="number" id="hours-input" value="1" min="-24" step="0.5"
+                            class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                    </div>
+                    <button id="log-time-btn"
+                        class="w-full bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 transition-all">
+                        Log Time
+                    </button>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div class="card">
+                    <h2 class="text-xl font-semibold">Time Portfolio Dashboard</h2>
+                    <div class="overflow-x-auto mt-4">
+                        <table class="min-w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th>Category</th>
+                                    <th>Avg. / Day</th>
+                                    <th>Importance</th>
+                                    <th>Satisfaction</th> 
+                                </tr>
+                            </thead>
+                            <tbody id="dashboard-table-body" class="bg-white">
+                                </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h2 class="text-xl font-semibold mb-4">Life Portfolio Map</h2>
+                    <div class="relative w-full" style="height: 400px;">
+                        <canvas id="portfolioMap"></canvas>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div id="page-journal" class="page-content space-y-8">
+            <div class="card">
+                <h2 class="text-xl font-semibold mb-4">Daily Journal</h2>
+                <div class="grid grid-cols-1 gap-6"> <div class="flex flex-col md:flex-row justify-between md:items-start gap-6">
+                        <div class="flex-1">
+                            <label class="block text-sm font-medium text-gray-700 mb-2">How was your day?</label>
+                            <div id="mood-tracker-container" class="flex justify-start space-x-2 md:space-x-4">
+                                <button class="mood-emoji-btn" data-mood="1" title="Awful">😠</button>
+                                <button class="mood-emoji-btn" data-mood="2" title="Bad">😟</button>
+                                <button class="mood-emoji-btn" data-mood="3" title="Okay">😐</button>
+                                <button class="mood-emoji-btn" data-mood="4" title="Good">😊</button>
+                                <button class="mood-emoji-btn" data-mood="5" title="Great">🤩</button>
+                            </div>
+                        </div>
+                        <div class="w-full md:w-auto">
+                            <label for="journal-date" class="block text-sm font-medium text-gray-700">Entry Date</label>
+                            <input type="date" id="journal-date"
+                                class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                        </div>
+                    </div>
+                    
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700">Daily Reflection</label>
+                        <div id="journal-prompts-list" class="mt-2 p-3 bg-gray-50 rounded-md border border-gray-200">
+                            </div>
+                        <textarea id="journal-text" rows="10"
+                            class="mt-2 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"
+                            placeholder="Your thoughts..."></textarea>
+                    </div>
+                    <button id="save-journal-btn"
+                        class="w-full bg-green-600 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 transition-all">
+                        Save Journal Entry
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-habits" class="page-content space-y-8">
+            <div class="card">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-4 space-y-2 md:space-y-0">
+                    <h2 class="text-xl font-semibold">Habit Calendar</h2>
+                    <div class="flex items-center space-x-2">
+                        <label for="habit-calendar-select" class="text-sm font-medium text-gray-700">Habit:</label>
+                        <select id="habit-calendar-select" class="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                            </select>
+                        <button id="view-habit-details" class="bg-indigo-600 text-white text-sm font-semibold py-2 px-3 rounded-md shadow-sm hover:bg-indigo-700 transition-all">Details</button>
+                    </div>
+                </div>
+                
+                <div class="grid grid-cols-3 gap-4 mb-4 text-center">
+                    <div>
+                        <div class="text-2xl font-bold" id="current-streak">0</div>
+                        <div class="text-sm text-gray-600">Current Streak</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold" id="longest-streak">0</div>
+                        <div class="text-sm text-gray-600">Longest Streak</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold" id="score-30-day">0%</div>
+                        <div class="text-sm text-gray-600">30-Day Score</div>
+                    </div>
+                </div>
+
+                </div>
+
+            <div id="habit-details-view" class="card" style="display: none;">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-2xl font-semibold" id="habit-detail-title">Habit Details</h2>
+                    <button id="close-habit-details" class="text-gray-500 hover:text-gray-800">&times; Close</button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div>
+                        <h3 class="text-lg font-semibold mb-2">Score Over Time (Last 30 Days)</h3>
+                        <div class="relative w-full" style="height: 300px;">
+                            <canvas id="habit-score-chart"></canvas>
+                        </div>
+                    </div>
+                    <div>
+                        <div class="flex justify-between items-center mb-2">
+                             <h3 class="text-lg font-semibold">Monthly History</h3>
+                             <div class="flex items-center space-x-2">
+                                 <label for="habit-history-lookback" class="text-sm font-medium text-gray-700">Months:</label>
+                                 <input type="number" id="habit-history-lookback" value="6" min="1" max="24" class="w-16 rounded-md border-gray-300 shadow-sm sm:text-sm">
+                               </div>
+                        </div>
+                        <div class="relative w-full" style="height: 300px;">
+                            <canvas id="habit-history-chart"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="page-settings" class="page-content space-y-8">
+            <div class="card">
+                <h2 class="text-xl font-semibold mb-4">Settings</h2>
+
+                <div class="mb-8 p-4 bg-gray-50 rounded-lg">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">General</h3>
+                    <div class="flex items-center">
+                        <input id="setting-show-timer" type="checkbox" class="h-4 w-4 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500">
+                        <label for="setting-show-timer" class="ml-2 block text-sm text-gray-900">Show Live Timer on Dashboard</label>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Time Categories & Goals</h3>
+                    <p class="text-sm text-gray-500 mb-4">Set your categories, daily targets, and long-term importance.</p>
+                    <div class="overflow-x-auto">
+                        <table class="min-w-full">
+                            <thead class="bg-gray-50">
+                                <tr>
+                                    <th class="w-1/3">Category Name</th>
+                                    <th>Target (hrs)</th>
+                                    <th>Importance (1-5)</th>
+                                    <th>Satisfaction (1-5)</th> <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="category-settings-table" class="divide-y divide-gray-200">
+                                </tbody>
+                            <tfoot class="bg-gray-50 font-semibold">
+                                <tr>
+                                    <td class="text-right">Total:</td>
+                                    <td id="total-target-hours" class="text-center">0 / 24</td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                    <div class="flex mt-4 space-x-2">
+                        <input type="text" id="new-category-name" placeholder="New Category Name" class="flex-1 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                        <input type="number" id="new-category-target" placeholder="Target" min="0" max="24" step="0.5" class="w-24 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                        <input type="number" id="new-category-importance" placeholder="Importance" min="1" max="5" step="1" value="3" class="w-24 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                        <input type="number" id="new-category-satisfaction" placeholder="Satisfaction" min="1" max="5" step="1" value="3" class="w-24 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"> <button id="add-category-btn" class="bg-green-600 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-green-700 transition-all">+</button>
+                    </div>
+                </div>
+
+                <div class="mb-8">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Habits</h3>
+                    <p class="text-sm text-gray-500 mb-4">Add or remove habits (one per line).</p>
+                    <textarea id="habit-settings" rows="6"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
+                </div>
+                
+                <div class="mb-8">
+                    <h3 class="text-lg font-medium text-gray-900 mb-2">Journal Prompts</h3>
+                    <p class="text-sm text-gray-500 mb-4">Add or remove journal prompts (one per line).</p>
+                    <textarea id="journal-prompts-settings" rows="6"
+                        class="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm"></textarea>
+                </div>
+                
+                <button id="save-all-settings-btn"
+                    class="w-full bg-blue-600 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 transition-all">
+                    Save All Settings
+                </button>
+            </div>
+            
+            <div class="card">
+                <h2 class="text-xl font-semibold mb-4 text-red-700">Danger Zone</h2>
+                <p class="text-sm text-gray-500 mt-2">This will permanently delete all logged data (hours, habits, and journal) from your browser.</p>
+                <button id="reset-all-btn"
+                    class="mt-4 w-full text-sm bg-red-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-red-700 transition-all">
+                    Clear All Logged Data
+                </button>
+                <button id="export-data-btn"
+                    class="mt-4 w-full text-sm bg-gray-600 text-white font-semibold py-2 px-4 rounded-md hover:bg-gray-700 transition-all">
+                    Export All Data (.json)
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // --- CUSTOM CHART PLUGIN FOR QUADRANT LINES & LABELS ---
+        const quadrantPlugin = {
+            id: 'quadrantPlugin',
+            afterDraw: (chart) => {
+                const ctx = chart.ctx;
+                const xAxis = chart.scales.x;
+                const yAxis = chart.scales.y;
+                
+                if (!xAxis || !yAxis) return;
+
+                // NEW: X-axis is Satisfaction (1-5)
+                const xVal = xAxis.getPixelForValue(2.5); 
+                // NEW: Y-axis is Importance (1-5)
+                const yVal = yAxis.getPixelForValue(2.5);
+
+                // Check if values are valid (in range)
+                if (xVal >= xAxis.left && xVal <= xAxis.right && yVal >= yAxis.top && yVal <= yAxis.bottom) {
+                    ctx.save();
+                    
+                    // --- Draw Lines ---
+                    ctx.beginPath();
+                    ctx.moveTo(xAxis.left, yVal);
+                    ctx.lineTo(xAxis.right, yVal);
+                    ctx.strokeStyle = '#ccc';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([5, 5]);
+                    ctx.stroke();
+
+                    ctx.beginPath();
+                    ctx.moveTo(xVal, yAxis.top);
+                    ctx.lineTo(xVal, yAxis.bottom);
+                    ctx.strokeStyle = '#ccc';
+                    ctx.lineWidth = 1;
+                    ctx.setLineDash([5, 5]);
+                    ctx.stroke();
+        
+                    ctx.restore();
+                }
+            }
+        };
+
+        // --- REGISTER CHART PLUGINS ---
+        Chart.register(ChartDataLabels, quadrantPlugin);
+
+
+        // --- CONFIGURATION ---
+        const DEFAULT_CATEGORIES_LIST = [
+            { name: "Sleep", target: 8, importance: 5, satisfaction: 3 },
+            { name: "Work", target: 8, importance: 4, satisfaction: 3 },
+            { name: "Family Time", target: 2, importance: 5, satisfaction: 3 },
+            { name: "Health", target: 1, importance: 4, satisfaction: 3 },
+            { name: "Learning", target: 1, importance: 3, satisfaction: 3 },
+            { name: "Friends / Social", target: 1, importance: 3, satisfaction: 3 },
+            { name: "Chores / Admin", target: 1, importance: 2, satisfaction: 3 },
+            { name: "Commute", target: 0.5, importance: 1, satisfaction: 3 },
+            { name: "Social Media / TV", target: 1.5, importance: 1, satisfaction: 3 },
+            { name: "Other", target: 0, importance: 1, satisfaction: 3 }
+        ];
+        const DEFAULT_HABITS_LIST = [
+            "Exercise (30+ min)", "Meditate (10+ min)", "Read (20+ pages)", "No Sugar", "Wake up early"
+        ];
+        const DEFAULT_JOURNAL_PROMPTS = [
+            "What was my biggest win today?",
+            "What was my biggest challenge?",
+            "What did I learn?",
+            "What am I grateful for?",
+            "How did my time spent align with my goals?"
+        ];
+        const DEFAULT_APP_SETTINGS = {
+            showTimerOnDashboard: true,
+            journalPrompts: [...DEFAULT_JOURNAL_PROMPTS]
+        };
+
+        // --- GLOBAL VARIABLES ---
+        let timeLog = [];
+        let appCategories = []; // Will be an array of objects: [{name: "Sleep", target: 8, importance: 5, satisfaction: 3}, ...]
+        let importanceScores = {}; // This will be populated from appCategories
+        let satisfactionScores = {}; // For the new map
+        let journalEntries = {}; // { "date": { text: "...", mood: 3 } }
+        let appHabits = [];
+        let habitLog = {}; // { "2025-10-31": ["Read", "Exercise"], "2025-11-01": ["Read"] }
+        let appSettings = {};
+        let portfolioChart, habitScoreChart, habitHistoryChart;
+        let uiSynth;
+        let activeDateFilter = 'today';
+
+        // NEW: Timer state
+        let timerInterval;
+        let timerSeconds = 0;
+        let timerActive = false;
+
+        // --- DOM ELEMENTS ---
+        const categorySelect = document.getElementById('category-select');
+        const hoursInput = document.getElementById('hours-input');
+        const logTimeBtn = document.getElementById('log-time-btn');
+        const resetAllBtn = document.getElementById('reset-all-btn');
+        const tableBody = document.getElementById('dashboard-table-body');
+        const totalHoursEl = document.getElementById('total-hours-logged');
+        const chartCtx = document.getElementById('portfolioMap').getContext('2d');
+        const logDate = document.getElementById('log-date');
+        const startDate = document.getElementById('start-date');
+        const endDate = document.getElementById('end-date');
+        // Category Settings
+        const categorySettingsTable = document.getElementById('category-settings-table');
+        const addCategoryBtn = document.getElementById('add-category-btn');
+        const newCategoryNameInput = document.getElementById('new-category-name');
+        const newCategoryTargetInput = document.getElementById('new-category-target');
+        const newCategoryImportanceInput = document.getElementById('new-category-importance');
+        const newCategorySatisfactionInput = document.getElementById('new-category-satisfaction');
+        const totalTargetHoursEl = document.getElementById('total-target-hours');
+
+        const todayBtn = document.getElementById('today-btn');
+        const weekBtn = document.getElementById('week-btn');
+        const monthBtn = document.getElementById('month-btn');
+        const journalDate = document.getElementById('journal-date');
+        const journalText = document.getElementById('journal-text');
+        const saveJournalBtn = document.getElementById('save-journal-btn');
+        const habitSettings = document.getElementById('habit-settings');
+        // Settings Page
+        const saveAllSettingsBtn = document.getElementById('save-all-settings-btn');
+        const settingShowTimer = document.getElementById('setting-show-timer');
+        const journalPromptsSettings = document.getElementById('journal-prompts-settings');
+        const exportDataBtn = document.getElementById('export-data-btn');
+
+        const habitCalendarSelect = document.getElementById('habit-calendar-select');
+        const calendarGrid = document.getElementById('calendar-grid'); // This ID is no longer in the HTML, but safe to keep var
+        const currentStreakEl = document.getElementById('current-streak');
+        const longestStreakEl = document.getElementById('longest-streak');
+        const score30DayEl = document.getElementById('score-30-day');
+        
+        // Navigation
+        const mainNav = document.getElementById('main-nav');
+        const pages = document.querySelectorAll('.page-content');
+        
+        // Habit Details
+        const viewHabitDetailsBtn = document.getElementById('view-habit-details');
+        const closeHabitDetailsBtn = document.getElementById('close-habit-details');
+        const habitDetailsView = document.getElementById('habit-details-view');
+        const habitDetailTitle = document.getElementById('habit-detail-title');
+        const habitScoreChartCtx = document.getElementById('habit-score-chart').getContext('2d');
+        const habitHistoryChartCtx = document.getElementById('habit-history-chart').getContext('2d');
+        const habitHistoryLookback = document.getElementById('habit-history-lookback');
+        
+        // Dashboard Page
+        const dashboardPage = document.getElementById('page-dashboard');
+        
+        // Journal
+        const journalPromptsList = document.getElementById('journal-prompts-list');
+        const moodTrackerContainer = document.getElementById('mood-tracker-container');
+
+
+        // --- HELPER FUNCTIONS ---
+        function getTodayDate() {
+            return new Date().toISOString().split('T')[0];
+        }
+
+        function getPastDate(days) {
+            const d = new Date();
+            d.setDate(d.getDate() - days);
+            return d.toISOString().split('T')[0];
+        }
+        
+        function getWeekStartDate() {
+            const d = new Date();
+            const day = d.getDay();
+            const diff = d.getDate() - day + (day === 0 ? -6 : 1);
+            return new Date(d.setDate(diff)).toISOString().split('T')[0];
+        }
+        
+        function getMonthStartDate(date = new Date()) {
+            return new Date(date.getFullYear(), date.getMonth(), 1).toISOString().split('T')[0];
+        }
+        
+        function getDateString(d) {
+             return d.toISOString().split('T')[0];
+        }
+        
+        // Format timer seconds to HH:MM:SS
+        function formatTime(seconds) {
+            const h = Math.floor(seconds / 3600).toString().padStart(2, '0');
+            const m = Math.floor((seconds % 3600) / 60).toString().padStart(2, '0');
+            const s = (seconds % 60).toString().padStart(2, '0');
+            return `${h}:${m}:${s}`;
+        }
+        
+        // Calculate performance percentage
+        function calculatePerformancePercent(avgHours, targetHours) {
+            // Ensure targetHours is a number
+            targetHours = parseFloat(targetHours) || 0;
+            if (targetHours === 0) {
+                return (avgHours > 0.1) ? 200 : 100;
+            }
+            return (avgHours / targetHours) * 100;
+        }
+
+        // --- DATABASE FUNCTIONS (USING LOCALSTORAGE) ---
+        function loadDatabase() {
+            // Time Logger Data
+            const savedLog = localStorage.getItem('timeLog');
+            timeLog = savedLog ? JSON.parse(savedLog) : [];
+            const savedCategories = localStorage.getItem('appCategories');
+            appCategories = savedCategories ? JSON.parse(savedCategories) : [...DEFAULT_CATEGORIES_LIST];
+            
+            // Load Satisfaction
+            const savedSatisfaction = localStorage.getItem('satisfactionScores');
+            satisfactionScores = savedSatisfaction ? JSON.parse(savedSatisfaction) : {};
+            
+            const savedJournal = localStorage.getItem('journalEntries');
+            journalEntries = savedJournal ? JSON.parse(savedJournal) : {};
+
+            // Migrate old journal data
+            Object.keys(journalEntries).forEach(date => {
+                if (typeof journalEntries[date] === 'string') {
+                    journalEntries[date] = { text: journalEntries[date], mood: null };
+                }
+            });
+            
+            // Habit Tracker Data
+            const savedHabits = localStorage.getItem('appHabits');
+            appHabits = savedHabits ? JSON.parse(savedHabits) : [...DEFAULT_HABITS_LIST];
+            const savedHabitLog = localStorage.getItem('habitLog');
+            habitLog = savedHabitLog ? JSON.parse(savedHabitLog) : {};
+            
+            // App Settings
+            const savedSettings = localStorage.getItem('appSettings');
+            appSettings = savedSettings ? JSON.parse(savedSettings) : {...DEFAULT_APP_SETTINGS};
+            // Ensure journal prompts are loaded
+            if (!appSettings.journalPrompts) {
+                appSettings.journalPrompts = [...DEFAULT_JOURNAL_PROMPTS];
+            }
+
+            // Build the importanceScores object from the master appCategories list
+            importanceScores = {}; // Initialize as empty object
+            appCategories.forEach(cat => {
+                importanceScores[cat.name] = cat.importance || 3;
+                // Ensure satisfaction has a default
+                if (!satisfactionScores[cat.name]) {
+                    satisfactionScores[cat.name] = cat.satisfaction || 3;
+                }
+            });
+            
+            saveDatabase(false); // Save to sync any new categories/habits
+        }
+
+        function saveDatabase(shouldRender = true) {
+            // Update importance/satisfaction scores in categories before saving
+            appCategories.forEach(cat => {
+                cat.importance = importanceScores[cat.name] || 3;
+                cat.satisfaction = satisfactionScores[cat.name] || 3;
+            });
+            
+            localStorage.setItem('timeLog', JSON.stringify(timeLog));
+            localStorage.setItem('appCategories', JSON.stringify(appCategories));
+            localStorage.setItem('satisfactionScores', JSON.stringify(satisfactionScores));
+            localStorage.setItem('journalEntries', JSON.stringify(journalEntries));
+            localStorage.setItem('appHabits', JSON.stringify(appHabits));
+            localStorage.setItem('habitLog', JSON.stringify(habitLog));
+            localStorage.setItem('appSettings', JSON.stringify(appSettings));
+            
+            if (shouldRender) {
+                renderAll();
+            }
+        }
+        
+        // --- PAGE NAVIGATION ---
+        function showPage(pageId) {
+            // Hide all pages
+            pages.forEach(page => page.style.display = 'none');
+            // Show the target page
+            const activePage = document.getElementById(pageId);
+            if (activePage) {
+                activePage.style.display = 'block';
+            } else {
+                document.getElementById('page-dashboard').style.display = 'block'; // Fallback
+            }
+            
+            // Update nav button active state
+            mainNav.querySelectorAll('.nav-button').forEach(btn => {
+                if (btn.dataset.page === pageId) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+            
+            // Special render for dashboard page
+            if (pageId === 'page-dashboard') {
+                renderDashboardPage();
+            }
+            
+            // Special render for journal page
+            if (pageId === 'page-journal') {
+                renderJournalPrompts();
+                loadJournalEntry(); // Load entry *after* prompts
+            }
+            
+            // Special render for settings page
+            if (pageId === 'page-settings') {
+                populateCategorySettings();
+                populateHabitSettings();
+                populateGeneralSettings();
+            }
+        }
+
+        // --- EVENT HANDLERS ---
+        function handleLogTime() {
+            const category = categorySelect.value;
+            const hours = parseFloat(hoursInput.value);
+            const date = logDate.value;
+
+            if (!category || isNaN(hours) || !date) {
+                alert("Please enter a valid date, category, and hours.");
+                return;
+            }
+            timeLog.push({ category, hours, date: date });
+            saveDatabase();
+        }
+        
+        // Handle Satisfaction Change
+        function handleSatisfactionChange(category, value) {
+            let score = parseFloat(value);
+            if (isNaN(score) || score < 1) score = 1;
+            if (score > 5) score = 5;
+            
+            satisfactionScores[category] = score;
+            // Need to save & re-render the time page
+            saveDatabase(false); // Save without full re-render
+            renderTimePage(); // Just re-render the time page
+        }
+        
+        // Handle Importance Change
+        function handleImportanceChange(category, value) {
+            let score = parseFloat(value);
+            if (isNaN(score) || score < 1) score = 1;
+            if (score > 5) score = 5;
+            
+            importanceScores[category] = score;
+            // Also update the master category list
+            const cat = appCategories.find(c => c.name === category);
+            if (cat) cat.importance = score;
+            
+            // Need to save & re-render the time page
+            saveDatabase(false); // Save without full re-render
+            renderTimePage(); // Just re-render the time page
+        }
+
+
+        function handleResetAllData() {
+            if (confirm("ARE YOU SURE?\n\nThis will permanently delete ALL logged data (hours, habits, and journal). This action cannot be undone.")) {
+                timeLog = [];
+                journalEntries = {};
+                habitLog = {};
+                // Keep settings and categories
+                saveDatabase();
+            }
+        }
+        
+        // Handle saving all settings from the settings page
+        function handleSaveAllSettings() {
+            // 1. Save Categories & Targets
+            const newCategories = [];
+            const newImportanceScores = {};
+            const newSatisfactionScores = {}; //
+            let totalTarget = 0; // 24h check
+            const rows = categorySettingsTable.querySelectorAll('tr');
+            
+            rows.forEach(row => {
+                const nameInput = row.querySelector('.category-name-input');
+                const targetInput = row.querySelector('.category-target-input');
+                const importanceInput = row.querySelector('.category-importance-input'); 
+                const satisfactionInput = row.querySelector('.category-satisfaction-input');
+                
+                if (nameInput && targetInput && importanceInput && satisfactionInput) {
+                    const name = nameInput.value.trim();
+                    const target = parseFloat(targetInput.value) || 0;
+                    const importance = parseFloat(importanceInput.value) || 3; 
+                    const satisfaction = parseFloat(satisfactionInput.value) || 3;
+                    if (name) {
+                        newCategories.push({ name, target, importance, satisfaction });
+                        newImportanceScores[name] = importance; 
+                        newSatisfactionScores[name] = satisfaction;
+                        totalTarget += target;
+                    }
+                }
+            });
+
+            // 24h Check
+            if (totalTarget > 24) {
+                alert(`Error: Your total target hours are ${totalTarget.toFixed(1)}, which is more than 24. Please adjust before saving.`);
+                return; // Stop saving
+            }
+            
+            appCategories = newCategories;
+            importanceScores = newImportanceScores;
+            satisfactionScores = newSatisfactionScores;
+            populateCategoryDropdowns();
+            
+            // 2. Save Habits
+            const newHabits = habitSettings.value
+                .split('\n').map(habit => habit.trim()).filter(habit => habit.length > 0);
+            appHabits = newHabits;
+            populateHabitDropdowns();
+            
+            // 3. Save General Settings
+            appSettings.showTimerOnDashboard = settingShowTimer.checked;
+            appSettings.journalPrompts = journalPromptsSettings.value
+                .split('\n').map(p => p.trim()).filter(p => p.length > 0);
+            
+            // 4. Save everything to DB
+            saveDatabase();
+            alert("Settings saved!");
+        }
+        
+        // Export all data
+        function handleExportData() {
+            try {
+                const data = {
+                    appSettings,
+                    appCategories,
+                    appHabits,
+                    satisfactionScores,
+                    timeLog,
+                    habitLog,
+                    journalEntries
+                };
+                const json = JSON.stringify(data, null, 2);
+                const blob = new Blob([json], { type: 'application/json' });
+                const a = document.createElement('a');
+                const date = getTodayDate();
+                a.href = URL.createObjectURL(blob);
+                a.download = `life_tracker_export_${date}.json`;
+                a.click();
+                URL.revokeObjectURL(a.href);
+            } catch (err) {
+                console.error("Error exporting data: ", err);
+                alert("Error exporting data. See console for details.");
+            }
+        }
+
+        //Add a new category to the settings table
+        function handleAddCategory() {
+            const name = newCategoryNameInput.value.trim();
+            const target = parseFloat(newCategoryTargetInput.value) || 0;
+            const importance = parseFloat(newCategoryImportanceInput.value) || 3;
+            const satisfaction = parseFloat(newCategorySatisfactionInput.value) || 3;
+            if (!name) {
+                alert("Please enter a category name.");
+                return;
+            }
+            // Add to the UI
+            addCategoryRow(name, target, importance, satisfaction);
+            // Clear inputs
+            newCategoryNameInput.value = '';
+            newCategoryTargetInput.value = '';
+            newCategoryImportanceInput.value = '3';
+            newCategorySatisfactionInput.value = '3';
+            
+            updateTargetTotal();
+        }
+        
+        // Remove a category from the settings table
+        function handleRemoveCategory(button) {
+            const row = button.closest('tr');
+            row.remove();
+            updateTargetTotal();
+        }
+        
+        // Update target total display
+        function updateTargetTotal() {
+            let total = 0;
+            const rows = categorySettingsTable.querySelectorAll('tr');
+            rows.forEach(row => {
+                const targetInput = row.querySelector('.category-target-input');
+                if (targetInput) {
+                    total += parseFloat(targetInput.value) || 0;
+                }
+            });
+            totalTargetHoursEl.textContent = `${total.toFixed(1)} / 24`;
+            if (total > 24) {
+                totalTargetHoursEl.classList.add('text-red-600', 'font-bold');
+            } else {
+                totalTargetHoursEl.classList.remove('text-red-600', 'font-bold');
+            }
+        }
+
+        // Updated Date Range Handler
+        function handleSetDateRange(preset) {
+            const today = getTodayDate();
+            endDate.value = today;
+            if (preset === 'today') {
+                startDate.value = today;
+            } else if (preset === 'week') {
+                startDate.value = getWeekStartDate();
+            } else if (preset === 'month') {
+                startDate.value = getMonthStartDate();
+            }
+            activeDateFilter = preset; // Set active filter
+            renderTimePage();
+        }
+
+        // Update Date Filter Button Visuals
+        function updateDateFilterButtons() {
+            todayBtn.classList.toggle('active', activeDateFilter === 'today');
+            weekBtn.classList.toggle('active', activeDateFilter === 'week');
+            monthBtn.classList.toggle('active', activeDateFilter === 'month');
+        }
+
+        // Deselect filter buttons if custom date
+        function handleCustomDateChange() {
+            activeDateFilter = null;
+            updateDateFilterButtons();
+            renderTimePage();
+        }
+        
+        function loadJournalEntry() {
+            const date = journalDate.value;
+            const entry = journalEntries[date] || { text: '', mood: null };
+            
+            journalText.value = entry.text;
+            
+            // Update mood tracker
+            moodTrackerContainer.querySelectorAll('.mood-emoji-btn').forEach(btn => {
+                if (parseInt(btn.dataset.mood) === entry.mood) {
+                    btn.classList.add('active');
+                } else {
+                    btn.classList.remove('active');
+                }
+            });
+        }
+        
+        function handleSaveJournal() {
+            const date = journalDate.value;
+            if (!date) {
+                alert("Please select a date for your journal entry.");
+                return;
+            }
+            
+            // Find selected mood
+            const activeMoodBtn = moodTrackerContainer.querySelector('.mood-emoji-btn.active');
+            const selectedMood = activeMoodBtn ? parseInt(activeMoodBtn.dataset.mood) : null;
+            
+            journalEntries[date] = {
+                text: journalText.value,
+                mood: selectedMood
+            };
+            
+            saveDatabase(false);
+            alert("Journal entry saved!");
+        }
+        
+        // Handle mood button click
+        function handleMoodClick(e) {
+            const clickedBtn = e.target.closest('.mood-emoji-btn');
+            if (!clickedBtn) return;
+            
+            const mood = parseInt(clickedBtn.dataset.mood);
+            
+            // Deselect all
+            moodTrackerContainer.querySelectorAll('.mood-emoji-btn').forEach(btn => {
+                btn.classList.remove('active');
+            });
+            
+            // Select the clicked one
+            clickedBtn.classList.add('active');
+            
+            // Play sound
+            if (uiSynth) {
+                const notes = [
+                    "C3", 
+                    "E3", 
+                    "G3", 
+                    "C4", 
+                    ["E4", "G4", "C5"] // Cheerful chord
+                ];
+                const note = notes[mood - 1];
+                if (Array.isArray(note)) {
+                    uiSynth.triggerAttackRelease(note, "8n");
+                } else {
+                    uiSynth.triggerAttackRelease(note, "4n");
+                }
+            }
+        }
+        
+        function syncDates(source) {
+            const sourceDate = (source === 'log') ? logDate.value : journalDate.value;
+            logDate.value = sourceDate;
+            journalDate.value = sourceDate;
+            
+            if (source === 'journal') {
+                loadJournalEntry();
+            }
+        }
+        
+        function handleHabitCheck(habit, isChecked, date) {
+            if (!date) {
+                alert("Please select a valid date.");
+                return;
+            }
+            if (!habitLog[date]) {
+                habitLog[date] = [];
+            }
+            
+            // Find the element for animation
+            const label = document.querySelector(`label[for="dash-habit-${date}-${habit}"]`);
+            const parent = label ? label.closest('.habit-item') : null;
+
+            if (isChecked) {
+                if (!habitLog[date].includes(habit)) {
+                    habitLog[date].push(habit);
+                }
+                // Animation
+                if (parent) {
+                    parent.classList.add('checked');
+                    // Add confetti burst
+                    const burst = parent.querySelector('.confetti-burst');
+                    if(burst) {
+                        // Clone and replace to restart animation
+                        const newBurst = burst.cloneNode(true);
+                        burst.parentNode.replaceChild(newBurst, burst);
+                    }
+                    parent.classList.add('pop');
+                    setTimeout(() => parent.classList.remove('pop'), 600);
+                }
+                // Play sound
+                if (uiSynth) {
+                    uiSynth.triggerAttackRelease("G5", "8n");
+                }
+                // Haptic feedback
+                if (navigator.vibrate) {
+                    navigator.vibrate(50);
+                }
+                
+            } else {
+                habitLog[date] = habitLog[date].filter(h => h !== habit);
+                if (parent) {
+                    parent.classList.remove('checked');
+                }
+            }
+            saveDatabase(false);
+            
+            // Re-render habit-related components
+            renderHabitCalendar();
+        }
+
+        // --- Timer Handlers ---
+        function handleTimerStart() {
+            if (timerActive) return;
+            // Find elements dynamically
+            const dashTimerStartBtn = document.getElementById('dash-timer-start');
+            const dashTimerDisplay = document.getElementById('dash-timer-display');
+            
+            timerActive = true;
+            if (dashTimerStartBtn) {
+                dashTimerStartBtn.textContent = 'Running...';
+                dashTimerStartBtn.disabled = true;
+            }
+            timerInterval = setInterval(() => {
+                timerSeconds++;
+                if (dashTimerDisplay) {
+                    dashTimerDisplay.textContent = formatTime(timerSeconds);
+                }
+            }, 1000);
+        }
+
+        function handleTimerStop() {
+            if (!timerActive) return;
+            // Find elements dynamically
+            const dashTimerStartBtn = document.getElementById('dash-timer-start');
+            const dashTimerDisplay = document.getElementById('dash-timer-display');
+            const dashTimerSelect = document.getElementById('dash-timer-habit-select');
+
+            timerActive = false;
+            clearInterval(timerInterval);
+            if (dashTimerStartBtn) {
+                dashTimerStartBtn.textContent = 'Start';
+                dashTimerStartBtn.disabled = false;
+            }
+            
+            const minutes = timerSeconds / 60;
+            if (minutes > 0 && dashTimerSelect) {
+                const habitName = dashTimerSelect.value;
+                const today = getTodayDate();
+                
+                // Auto-check habit logic
+                // Extract number from habit, e.g., "Meditate (10+ min)" -> 10
+                const match = habitName.match(/(\d+)\+/);
+                let requiredMinutes = 0;
+                if (match) {
+                    requiredMinutes = parseFloat(match[1]);
+                }
+
+                if (requiredMinutes > 0 && minutes >= requiredMinutes) {
+                    if (confirm(`Timer stopped at ${minutes.toFixed(1)} minutes for "${habitName}". This meets the goal of ${requiredMinutes} min. Mark habit as complete?`)) {
+                        handleHabitCheck(habitName, true, today);
+                    }
+                } else if (requiredMinutes > 0) {
+                     alert(`Timer stopped at ${minutes.toFixed(1)} minutes. The goal for "${habitName}" is ${requiredMinutes} minutes. Habit not marked as complete.`);
+                } else {
+                     alert(`Timer stopped at ${minutes.toFixed(1)} minutes. No time goal found in habit name, so it was not auto-checked.`);
+                }
+            }
+            timerSeconds = 0;
+            if (dashTimerDisplay) dashTimerDisplay.textContent = formatTime(timerSeconds);
+        }
+
+        function handleTimerReset() {
+            if (timerActive) {
+                // Don't call stop, just reset
+                timerActive = false;
+                clearInterval(timerInterval);
+                const dashTimerStartBtn = document.getElementById('dash-timer-start');
+                if (dashTimerStartBtn) {
+                    dashTimerStartBtn.textContent = 'Start';
+                    dashTimerStartBtn.disabled = false;
+                }
+            }
+            timerSeconds = 0;
+            // Find element dynamically
+            const dashTimerDisplay = document.getElementById('dash-timer-display');
+            if (dashTimerDisplay) dashTimerDisplay.textContent = formatTime(timerSeconds);
+        }
+
+        // --- RENDERING FUNCTIONS ---
+        
+        // Main render function
+        function renderAll() {
+            // Re-render all components
+            renderTimePage();
+            renderHabitCalendar();
+            renderDashboardPage();
+        }
+        
+        // Renders just the main dashboard page
+        function renderDashboardPage() {
+            const today = getTodayDate();
+            dashboardPage.innerHTML = ''; // Clear page
+            
+            // --- 1. "Today's Habits" Card ---
+            const habitCard = document.createElement('div');
+            habitCard.className = 'card';
+            // Added date picker and add habit UI
+            habitCard.innerHTML = `
+                <div class="flex flex-col md:flex-row justify-between items-center mb-4">
+                    <h2 class="text-xl font-semibold">Habits</h2>
+                    <input type="date" id="dash-habit-date" value="${today}" 
+                            onchange="renderDashboardHabits(this.value)"
+                            class="rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                </div>
+                <div id="dash-habit-list" class="space-y-3">
+                    </div>
+                <div class="mt-4 pt-4 border-t border-gray-200">
+                    <div class="flex space-x-2">
+                        <input type="text" id="dash-new-habit-name" placeholder="Add new habit..." class="flex-1 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                        <button id="dash-add-habit-btn" class="bg-indigo-600 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-indigo-700 transition-all">+</button>
+                    </div>
+                </div>
+            `;
+            dashboardPage.appendChild(habitCard);
+            renderDashboardHabits(today); // Initial render for today
+
+            // Add listener for the new add button
+            document.getElementById('dash-add-habit-btn').addEventListener('click', handleDashAddHabit);
+            
+            // --- CHANGE #5: Add 'Enter' key listener for adding habits ---
+            document.getElementById('dash-new-habit-name').addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    e.preventDefault(); // Stop default 'Enter' behavior
+                    handleDashAddHabit();
+                }
+            });
+
+            
+            // --- 2. "Live Timer" Card (Optional) ---
+            if (appSettings.showTimerOnDashboard) {
+                const timerCard = document.createElement('div');
+                timerCard.className = 'card';
+                // Dropdown for HABITS
+                timerCard.innerHTML = `
+                    <h2 class="text-xl font-semibold mb-4">Habit Timer</h2>
+                    <div class="text-center">
+                        <div id="dash-timer-display" class="text-6xl font-bold text-gray-900 mb-4">00:00:00</div>
+                        <div class="flex items-center space-x-2 mb-4">
+                            <label for="dash-timer-habit-select" class="text-sm font-medium text-gray-700">Habit:</label>
+                            <select id="dash-timer-habit-select" class="flex-1 rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm">
+                            </select>
+                        </div>
+                        <div class="flex space-x-4">
+                            <button id="dash-timer-start" class="flex-1 bg-green-600 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-green-700 transition-all">Start</button>
+                            <button id="dash-timer-stop" class="flex-1 bg-red-600 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-red-700 transition-all">Stop</button>
+                            <button id="dash-timer-reset" class="flex-1 bg-gray-400 text-white font-semibold py-2 px-4 rounded-md shadow-sm hover:bg-gray-500 transition-all">Reset</button>
+                        </div>
+                    </div>
+                `;
+                dashboardPage.appendChild(timerCard);
+                
+                // Manually find and attach listeners for these new elements
+                document.getElementById('dash-timer-start').addEventListener('click', handleTimerStart);
+                document.getElementById('dash-timer-stop').addEventListener('click', handleTimerStop);
+                document.getElementById('dash-timer-reset').addEventListener('click', handleTimerReset);
+                
+                // Sync the timer display
+                const dashTimerDisplay = document.getElementById('dash-timer-display');
+                if (dashTimerDisplay) dashTimerDisplay.textContent = formatTime(timerSeconds);
+                // Populate the dropdown with HABITS
+                const dashTimerSelect = document.getElementById('dash-timer-habit-select');
+                appHabits.forEach(habit => {
+                    const option = document.createElement('option');
+                    option.value = habit; option.textContent = habit;
+                    dashTimerSelect.appendChild(option);
+                });
+            }
+
+            // --- 3. "Today's Time" Card ---
+            const timeCard = document.createElement('div');
+            timeCard.className = 'card';
+            let timeHTML = `<h2 class="text-xl font-semibold mb-4">Today's Time (${today})</h2>
+                                        <ul class="space-y-2">`;
+            const todaysLog = timeLog.filter(log => log.date === today);
+            let totalLoggedToday = 0;
+            if (todaysLog.length > 0) {
+                const summary = {};
+                todaysLog.forEach(log => {
+                    summary[log.category] = (summary[log.category] || 0) + log.hours;
+                    totalLoggedToday += log.hours;
+                });
+                for (const [cat, hrs] of Object.entries(summary)) {
+                    timeHTML += `<li class="flex justify-between text-sm">
+                                            <span class="text-gray-700">${cat}</span>
+                                            <span class="font-medium text-gray-900">${hrs.toFixed(1)} hrs</span>
+                                        </li>`;
+                }
+            } else {
+                timeHTML += `<p class="text-sm text-gray-500">No time logged for today.</p>`;
+            }
+            timeHTML += `<li class="flex justify-between font-bold text-base pt-2 border-t mt-2">
+                            <span>Total</span>
+                            <span>${totalLoggedToday.toFixed(1)} / 24 hrs</span>
+                        </li></ul>`;
+            timeCard.innerHTML = timeHTML;
+            dashboardPage.appendChild(timeCard);
+        }
+        
+        // Add habit from dashboard
+        function handleDashAddHabit() {
+            const input = document.getElementById('dash-new-habit-name');
+            const newHabit = input.value.trim();
+            if (!newHabit) return;
+            
+            if (appHabits.includes(newHabit)) {
+                alert("This habit already exists.");
+                return;
+            }
+            
+            appHabits.push(newHabit);
+            input.value = '';
+            
+            // Save and re-render
+            saveDatabase(false); // Don't re-render everything
+            // Just update the components that need it
+            const dashHabitDate = document.getElementById('dash-habit-date').value;
+            renderDashboardHabits(dashHabitDate);
+            populateHabitDropdowns();
+            populateHabitSettings();
+        }
+        
+        // Refactored function to render habits on the dashboard for a specific date
+        function renderDashboardHabits(date) {
+            const habitListEl = document.getElementById('dash-habit-list');
+            if (!habitListEl) return;
+            
+            habitListEl.innerHTML = ''; // Clear list
+            const loggedHabits = habitLog[date] || [];
+            
+            if (appHabits.length > 0) {
+                appHabits.forEach(habit => {
+                    const isChecked = loggedHabits.includes(habit);
+                    const habitEl = document.createElement('div');
+                    // Added 'habit-item' class and confetti burst
+                    habitEl.className = 'habit-item' + (isChecked ? ' checked' : '');
+                    habitEl.innerHTML = `
+                        <span class="confetti-burst"></span> <input type="checkbox" id="dash-habit-${date}-${habit}" ${isChecked ? 'checked' : ''} 
+                                class="h-5 w-5 text-indigo-600 border-gray-300 rounded focus:ring-indigo-500"
+                                onchange="handleHabitCheck('${habit}', this.checked, '${date}')">
+                        <label for="dash-habit-${date}-${habit}" class="ml-3 text-xl font-medium text-gray-700">${habit}</label>
+                    `;
+                    habitListEl.appendChild(habitEl);
+                });
+            } else {
+                habitListEl.innerHTML = `<p class="text-sm text-gray-500">No habits defined. Go to Settings or add one below.</p>`;
+            }
+        }
+
+
+        // Renders just the time page
+        function renderTimePage() {
+            // 1. Get date range and filter log
+            const start = startDate.value;
+            const end = endDate.value;
+            
+            // Update active filter buttons
+            updateDateFilterButtons();
+
+            // NaN Bug Fix
+            if (!start || !end || new Date(start) > new Date(end)) {
+                tableBody.innerHTML = '<tr><td colspan="5" class="text-center text-gray-500 p-4">Please select a valid date range.</td></tr>';
+                if (portfolioChart) {
+                    portfolioChart.destroy();
+                    portfolioChart = null; // Clear the instance
+                }
+                totalHoursEl.textContent = "Please select a valid date range.";
+                totalHoursEl.style.color = 'red';
+                return; // STOP EXECUTION
+            }
+
+            const filteredLog = timeLog.filter(log => log.date >= start && log.date <= end);
+
+            // 2. Calculate date range info
+            const d1 = new Date(start);
+            const d2 = new Date(end);
+            const daysInRange = Math.max(1, (d2 - d1) / (1000 * 60 * 60 * 24) + 1);
+            const totalHoursAvailable = daysInRange * 24;
+
+            // 3. Calculate summary data
+            const summary = {};
+            let totalLogged = 0;
+            appCategories.forEach(cat => summary[cat.name] = { totalHours: 0, target: cat.target });
+            filteredLog.forEach(log => {
+                if (summary[log.category]) {
+                    summary[log.category].totalHours += log.hours;
+                }
+                totalLogged += log.hours;
+            });
+            
+            totalHoursEl.textContent = `${totalLogged.toFixed(1)} / ${totalHoursAvailable.toFixed(0)} hours logged in selected range.`;
+            totalHoursEl.style.color = totalLogged > totalHoursAvailable ? 'red' : 'green';
+
+            // 4. Render the dashboard table
+            renderTable(summary, daysInRange);
+
+            // 5. Render the portfolio chart
+            renderChart(summary, daysInRange);
+        }
+
+        // Updated table render function
+        function renderTable(summary, daysInRange) {
+            tableBody.innerHTML = '';
+            daysInRange = daysInRange || 1;
+
+            appCategories.forEach(cat => {
+                const catName = cat.name;
+                const hours = summary[catName].totalHours;
+                const targetDaily = summary[catName].target;
+                const avgHours = hours / daysInRange;
+                
+                const importance = importanceScores[catName];
+                const satisfaction = satisfactionScores[catName] || 3;
+
+                const row = document.createElement('tr');
+                row.className = "hover:bg-gray-50 transition-colors";
+                // All cells text-center except first one
+                // ADJUSTMENT: Changed first <td> to text-center per user request.
+                // ADJUSTMENT: Fixed typo 'class_name' to 'class' in last <td>
+                row.innerHTML = `
+                    <td class="font-medium text-gray-900 text-center">${catName}</td>
+                    <td class="text-center">${avgHours.toFixed(1)} <span class="text-xs text-gray-500">(${targetDaily})</span></td>
+                    <td class="text-center">
+                        <input type="number" value="${importance}" min="1" max="5" step="1"
+                                onchange="handleImportanceChange('${catName}', this.value)"
+                                class="w-16 rounded-md border-gray-300 shadow-sm text-sm text-center">
+                    </td>
+                    <td class="text-center">
+                        <input type="number" value="${satisfaction}" min="1" max="5" step="1"
+                                onchange="handleSatisfactionChange('${catName}', this.value)"
+                                class="w-16 rounded-md border-gray-300 shadow-sm text-sm text-center">
+                    </td>
+                `;
+                tableBody.appendChild(row);
+            });
+        }
+
+        // Updated chart function
+        function renderChart(summary, daysInRange) {
+            if (portfolioChart) {
+                portfolioChart.destroy();
+            }
+            const chartData = appCategories.map((cat, index) => {
+                const catName = cat.name;
+                const hours = summary[catName].totalHours;
+                const avgHours = (summary[catName].totalHours || 0) / (daysInRange || 1);
+                
+                return {
+                    label: catName,
+                    data: [{
+                        x: satisfactionScores[catName],    // X-axis is Satisfaction
+                        y: importanceScores[catName], // Y-axis is Importance
+                        r: avgHours + 8 // Larger bubbles
+                    }],
+                    backgroundColor: `hsla(${index * 360 / appCategories.length}, 60%, 50%, 0.7)`,
+                    // Pass all data for tooltip
+                    avgHours: avgHours,
+                    satisfaction: satisfactionScores[catName],
+                    importance: importanceScores[catName]
+                };
+            });
+
+            portfolioChart = new Chart(chartCtx, {
+                type: 'bubble', data: { datasets: chartData },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const label = context.dataset.label || '';
+                                    // Read data directly from dataset to fix NaN
+                                    const avgHours = context.dataset.avgHours || 0;
+                                    const importance = context.dataset.importance || 0;
+                                    const satisfaction = context.dataset.satisfaction || 0;
+                                    
+                                    return [
+                                        label, 
+                                        `Avg Hours: ${avgHours.toFixed(1)}`, 
+                                        `Importance: ${importance.toFixed(0)}`,
+                                        `Satisfaction: ${satisfaction.toFixed(0)}`
+                                    ];
+                                }
+                            }
+                        },
+                        datalabels: {
+                            anchor: 'end', align: 'top', color: '#333',
+                            font: { size: 10, weight: 'bold' },
+                            // Always show label
+                            formatter: (value, context) => {
+                                return context.dataset.label;
+                            }
+                        }
+                    },
+                    scales: {
+                        // X-axis is Satisfaction
+                        x: { title: { display: true, text: 'Satisfaction (1-5)' }, min: 0.5, max: 5.5, ticks: { stepSize: 1 } },
+                        y: { title: { display: true, text: 'Importance (1-5)' }, min: 0.5, max: 5.5, ticks: { stepSize: 1 } }
+                    }
+                }
+            });
+        }
+        
+        // Updated function
+        function populateCategoryDropdowns() {
+            categorySelect.innerHTML = '';
+            // All other timer dropdowns are populated dynamically
+            appCategories.forEach(cat => {
+                const option = document.createElement('option');
+                option.value = cat.name; option.textContent = cat.name;
+                categorySelect.appendChild(option);
+            });
+        }
+
+        // Updated function to populate settings table
+        function populateCategorySettings() {
+            categorySettingsTable.innerHTML = ''; // Clear existing rows
+            appCategories.forEach(cat => {
+                addCategoryRow(cat.name, cat.target, cat.importance, cat.satisfaction);
+            });
+            updateTargetTotal();
+        }
+        
+        // Helper for populating settings table
+        function addCategoryRow(name, target, importance, satisfaction) {
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td><input type="text" value="${name}" class="category-name-input w-full rounded-md border-gray-300 shadow-sm text-sm p-2"></td>
+                <td><input type="number" value="${target}" min="0" max="24" step="0.5" class="category-target-input w-24 rounded-md border-gray-300 shadow-sm text-sm p-2 text-center" oninput="updateTargetTotal()"></td>
+                <td><input type="number" value="${importance}" min="1" max="5" step="1" class="category-importance-input w-24 rounded-md border-gray-300 shadow-sm text-sm p-2 text-center"></td>
+                <td><input type="number" value="${satisfaction}" min="1" max="5" step="1" class="category-satisfaction-input w-24 rounded-md border-gray-300 shadow-sm text-sm p-2 text-center"></td>
+                <td class="text-center"><button onclick="handleRemoveCategory(this)" class="bg-red-500 text-white font-bold py-1 px-3 rounded-md hover:bg-red-600 transition-all">X</button></td>
+            `;
+            categorySettingsTable.appendChild(row);
+        }
+        
+        // Added back missing function
+        function populateHabitDropdowns() {
+            habitCalendarSelect.innerHTML = '';
+            appHabits.forEach(habit => {
+                const option = document.createElement('option');
+                option.value = habit; option.textContent = habit;
+                habitCalendarSelect.appendChild(option);
+            });
+        }
+        
+        // Added back missing function
+        function populateHabitSettings() {
+            habitSettings.value = appHabits.join('\n');
+        }
+        
+        // Populate General Settings
+        function populateGeneralSettings() {
+            settingShowTimer.checked = appSettings.showTimerOnDashboard;
+            journalPromptsSettings.value = appSettings.journalPrompts.join('\n');
+        }
+        
+        // Render Journal Prompts
+        function renderJournalPrompts() {
+            journalPromptsList.innerHTML = ''; // Clear
+            if (appSettings.journalPrompts && appSettings.journalPrompts.length > 0) {
+                const list = document.createElement('ul');
+                list.className = 'list-disc list-inside space-y-1 text-sm text-gray-600';
+                appSettings.journalPrompts.forEach(prompt => {
+                    const item = document.createElement('li');
+                    item.textContent = prompt;
+                    list.appendChild(item);
+                });
+                journalPromptsList.appendChild(list);
+            } else {
+                journalPromptsList.innerHTML = '<p class="text-sm text-gray-500">No journal prompts set. Add some in Settings.</p>';
+            }
+        }
+        
+        function renderHabitCalendar() {
+            const selectedHabit = habitCalendarSelect.value;
+            if (!selectedHabit) {
+                 // calendarGrid is removed, but we still need to update stats
+                 currentStreakEl.textContent = '-';
+                 longestStreakEl.textContent = '-';
+                 score30DayEl.textContent = '-';
+                 return;
+            }
+            
+            // calendarGrid.innerHTML = ''; // No longer exists
+            let currentStreak = 0, longestStreak = 0, daysCompleted30 = 0, tempStreak = 0;
+            const today = new Date();
+            
+            // Calculate stats
+            for (let i = 0; i < 42; i++) {
+                const d = new Date(); d.setDate(today.getDate() - i);
+                const dateStr = getDateString(d);
+                const completed = habitLog[dateStr] && habitLog[dateStr].includes(selectedHabit);
+                
+                if (completed) {
+                    tempStreak++;
+                    if (i < 30) daysCompleted30++;
+                } else {
+                    if (tempStreak > longestStreak) longestStreak = tempStreak;
+                    tempStreak = 0;
+                }
+            }
+            if (tempStreak > longestStreak) longestStreak = tempStreak;
+            
+            // Fix for current streak
+            tempStreak = 0;
+            for (let i = 0; ; i++) {
+                const d = new Date(); d.setDate(today.getDate() - i);
+                const dateStr = getDateString(d);
+                const completed = habitLog[dateStr] && habitLog[dateStr].includes(selectedHabit);
+                if (completed) {
+                    tempStreak++;
+                } else {
+                    // Stop at the first non-completed day
+                    currentStreak = tempStreak;
+                    break; 
+                }
+                // Safety break after 1000 days
+                if (i > 1000) {
+                    currentStreak = tempStreak;
+                    break;
+                }
+            }
+            
+            // Update Stats
+            currentStreakEl.textContent = currentStreak;
+            longestStreakEl.textContent = longestStreak;
+            const scorePercent = (daysCompleted30 / 30) * 100;
+            score30DayEl.textContent = `${daysCompleted30}/30 (${scorePercent.toFixed(0)}%)`;
+            
+            // Render Grid - THIS SECTION IS NOW REMOVED
+        }
+        
+        // Render Habit Detail Charts
+        function renderHabitDetailCharts() {
+            const habitName = habitCalendarSelect.value;
+            if (!habitName) return;
+            habitDetailTitle.textContent = `Details: ${habitName}`;
+            
+            const today = new Date();
+            
+            // --- 1. Score Over Time (Line Chart) ---
+            const scoreLabels = [];
+            const scoreData = [];
+            for (let i = 29; i >= 0; i--) { // Last 30 days
+                const d = new Date(); d.setDate(today.getDate() - i);
+                const dateStr = getDateString(d);
+                scoreLabels.push(dateStr.slice(5)); // "MM-DD"
+                
+                // Calculate 7-day rolling score
+                let completedInWindow = 0;
+                for(let j = 0; j < 7; j++) {
+                    const dWindow = new Date(d); dWindow.setDate(d.getDate() - j);
+                    const dateStrWindow = getDateString(dWindow);
+                    if (habitLog[dateStrWindow] && habitLog[dateStrWindow].includes(habitName)) {
+                        completedInWindow++;
+                    }
+                }
+                // Round to one decimal place
+                const rollingScore = (completedInWindow / 7) * 100;
+                scoreData.push(parseFloat(rollingScore.toFixed(1)));
+            }
+
+            if (habitScoreChart) habitScoreChart.destroy();
+            habitScoreChart = new Chart(habitScoreChartCtx, {
+                type: 'line',
+                data: { labels: scoreLabels, datasets: [{
+                    label: '7-Day Rolling Score (%)', data: scoreData,
+                    borderColor: 'rgb(79, 70, 229)', backgroundColor: 'rgba(79, 70, 229, 0.1)',
+                    fill: true, tension: 0.1
+                }] },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    // --- CHANGE #6: Added datalabels plugin config ---
+                    plugins: {
+                        datalabels: {
+                            align: 'top',
+                            anchor: 'end',
+                            offset: 8, // Push label above the point
+                            font: { size: 10, weight: 'bold' },
+                            color: '#555',
+                            formatter: (value) => value.toFixed(0)
+                        }
+                    },
+                    // --- End Change ---
+                    scales: {
+                        y: {
+                            ticks: {
+                                callback: function(value) {
+                                    return value.toFixed(0);
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            // --- 2. Monthly History (Bar Chart) ---
+            // Set default lookback based on first log
+            const allHabitDates = Object.keys(habitLog);
+            if (allHabitDates.length > 0) {
+                const firstLogDate = new Date(allHabitDates.sort()[0]);
+                const monthsSinceStart = (today.getFullYear() - firstLogDate.getFullYear()) * 12 + (today.getMonth() - firstLogDate.getMonth()) + 1;
+                habitHistoryLookback.value = Math.max(1, Math.min(24, monthsSinceStart));
+            }
+            
+            const lookback = parseInt(habitHistoryLookback.value) || 6;
+            const historyLabels = [];
+            const historyDataCompleted = [];
+            const historyDataNotCompleted = [];
+            
+            for (let i = (lookback - 1); i >= 0; i--) { // Last X months
+                const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+                historyLabels.push(d.toLocaleString('default', { month: 'short', year: '2-digit' }));
+                
+                let daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+                let completedInMonth = 0;
+                for(let j = 1; j <= daysInMonth; j++) {
+                    const dMonth = new Date(d.getFullYear(), d.getMonth(), j);
+                    // Don't count future days
+                    if (dMonth > today) {
+                        daysInMonth = j - 1;
+                        break;
+                    }
+                    const dateStrMonth = getDateString(dMonth);
+                    if (habitLog[dateStrMonth] && habitLog[dateStrMonth].includes(habitName)) {
+                        completedInMonth++;
+                    }
+                }
+                historyDataCompleted.push(completedInMonth);
+                historyDataNotCompleted.push(daysInMonth - completedInMonth);
+            }
+            
+            if (habitHistoryChart) habitHistoryChart.destroy();
+            habitHistoryChart = new Chart(habitHistoryChartCtx, {
+                type: 'bar',
+                data: { 
+                    labels: historyLabels, 
+                    datasets: [
+                        { label: 'Completed', data: historyDataCompleted, backgroundColor: 'rgb(30, 64, 175)' },
+                        { label: 'Not Completed', data: historyDataNotCompleted, backgroundColor: 'rgb(226, 232, 240)' }
+                    ]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    plugins: { 
+                        legend: { display: true, position: 'top' } 
+                    },
+                    scales: {
+                        x: { stacked: true },
+                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0, callback: function(value) { if (value % 1 === 0) { return value; } } } } // NEW: Only whole numbers
+                    }
+                }
+            });
+
+            habitDetailsView.style.display = 'block';
+        }
+
+        async function init() {
+            // Load Heroicons
+            const heroIconScript = document.createElement('script');
+            heroIconScript.type = 'module';
+            heroIconScript.src = 'https://cdn.jsdelivr.net/npm/heroicons@2.1.3/24/outline/index.js';
+            document.head.appendChild(heroIconScript);
+            
+            // Initialize sound
+            // Must be started by user action, so we do it on the first click
+            document.body.addEventListener('click', async () => {
+                if (!uiSynth) {
+                    await Tone.start();
+                    // Using a PluckSynth for a "plink" sound
+                    uiSynth = new Tone.PluckSynth().toDestination();
+                    console.log("Audio ready.");
+                }
+            }, { once: true }); // Only run once
+            
+            loadDatabase();
+            
+            // Populate UI elements
+            populateCategoryDropdowns();
+            populateHabitDropdowns();
+            
+            // Set default dates
+            const today = getTodayDate();
+            logDate.value = today;
+            journalDate.value = today;
+            endDate.value = today;
+            // Default to "Today"
+            startDate.value = today; 
+            activeDateFilter = 'today';
+
+            loadJournalEntry(); // Load journal for today
+            renderTimePage(); // Renders time tracker
+            renderHabitCalendar(); // Renders habit calendar
+            
+            // Show the main dashboard by default
+            showPage('page-dashboard');
+
+            // --- Attach event listeners ---
+            logTimeBtn.addEventListener('click', handleLogTime);
+            resetAllBtn.addEventListener('click', handleResetAllData);
+            exportDataBtn.addEventListener('click', handleExportData);
+            // Settings Listeners
+            saveAllSettingsBtn.addEventListener('click', handleSaveAllSettings);
+            addCategoryBtn.addEventListener('click', handleAddCategory);
+            
+            // Date filter listeners
+            startDate.addEventListener('change', handleCustomDateChange);
+            endDate.addEventListener('change', handleCustomDateChange);
+            todayBtn.addEventListener('click', () => handleSetDateRange('today'));
+            weekBtn.addEventListener('click', () => handleSetDateRange('week'));
+            monthBtn.addEventListener('click', () => handleSetDateRange('month'));
+            saveJournalBtn.addEventListener('click', handleSaveJournal);
+
+            // Habit listeners
+            habitCalendarSelect.addEventListener('change', renderHabitCalendar);
+            viewHabitDetailsBtn.addEventListener('click', renderHabitDetailCharts);
+            habitHistoryLookback.addEventListener('change', renderHabitDetailCharts); // Re-render on lookback change
+            closeHabitDetailsBtn.addEventListener('click', () => habitDetailsView.style.display = 'none');
+            
+            // Date sync
+            logDate.addEventListener('change', () => syncDates('log'));
+            journalDate.addEventListener('change', () => syncDates('journal'));
+            
+            // Nav listener
+            mainNav.addEventListener('click', (e) => {
+                const navButton = e.target.closest('.nav-button');
+                if (navButton) {
+                    showPage(navButton.dataset.page);
+                }
+            });
+            
+            // Mood tracker listener
+            moodTrackerContainer.addEventListener('click', handleMoodClick);
+            
+            // --- CHANGE #7: Add 'Enter' key listener for logging time ---
+            const logTimeInputs = [logDate, categorySelect, hoursInput];
+            logTimeInputs.forEach(input => {
+                input.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleLogTime();
+                    }
+                });
+            });
+
+            // NO timer listeners here - they are attached dynamically in renderDashboardPage
+        }
+
+        // --- START THE APP ---
+        document.addEventListener('DOMContentLoaded', init);
+    </script>
+
+</body>
+</html>
